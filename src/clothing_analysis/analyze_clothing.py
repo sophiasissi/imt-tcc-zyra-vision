@@ -228,13 +228,13 @@ Regras:
 """
 
 
-# Sinais fortes de corset (lista da Sophia, 28/10/2026). Os fracos (costuras
+# Sinais fortes de corset. Os fracos (costuras
 # verticais, decote coracao, tecido encorpado) ficam so' no prompt: sozinhos,
 # aparecem em qualquer tomara que caia.
 CORSET_SIGNS = ("AMARRACAO", "COLCHETES", "BARBATANAS", "BARRA_EM_V")
 
-# Sinais do corte de alfaiataria e da peca casual (10/11/2026). So' com o
-# campo tailored, a calca wide leg de pregas da Sophia saia sem alfaiataria e
+# Sinais do corte de alfaiataria e da peca casual. So' com o
+# campo tailored, uma calca wide leg de pregas saia sem alfaiataria e
 # a calca cargo camuflada saia com.
 TAILORING_SIGNS = ("PREGAS", "VINCO", "BOLSO_FACA", "COS_COM_PASSANTES", "LAPELA")
 CASUAL_SIGNS = ("BOLSO_CARGO", "COS_DE_ELASTICO", "PUNHO", "JEANS", "ESTAMPA_CASUAL")
@@ -377,12 +377,12 @@ def analyze_clothing(image_bytes: bytes):
     category = normalize_value(data.get("category"), CATEGORIES)
     # Sueter e' fechado na frente; com botoes ou ziper descendo pela frente,
     # e' cardiga (JAQUETA de trico). So' pelo prompt, o cardiga branco de
-    # botoes da Sophia saia SUETER (10/11/2026).
+    # botoes saia SUETER.
     if category == "SUETER" and data.get("frontOpening") is True:
         category = "JAQUETA"
     # Corset so' com sinal forte (amarracao, colchetes ou barbatanas): o top
-    # preto tomara que caia, de decote coracao e costuras, saia corset
-    # (28/10/2026). A barra em V sozinha nao basta: o colete social tambem
+    # preto tomara que caia, de decote coracao e costuras, saia corset.
+    # A barra em V sozinha nao basta: o colete social tambem
     # termina em bico, e os coletes de alfaiataria viravam corset.
     sinais = set(data.get("corsetSigns") or []) - {"BARRA_EM_V"}
     if category == "CORSET" and not sinais:
@@ -392,7 +392,7 @@ def analyze_clothing(image_bytes: bytes):
     sleeve = normalize_value(data.get("sleeve"), SLEEVES)
     material = normalize_value(data.get("material"), MATERIALS)
 
-    # Corset pelo tecido (lista da Sophia, 28/10/2026): couro, cetim e veludo
+    # Corset pelo tecido: couro, cetim e veludo
     # sao de balada, jantar e casamento; o de jeans, do dia a dia.
     if category == "CORSET" and data.get("pajama") is not True:
         if material in ("COURO", "CETIM", "VELUDO") and "FESTA" not in normalized_occasions:
@@ -417,18 +417,18 @@ def analyze_clothing(image_bytes: bytes):
         sleeve = "SEM_MANGA"
     # Comprimento: so' saia e vestido. O motor tira a saia curta do trabalho.
     mini = data.get("mini") is True and category in ("SAIA", "VESTIDO")
-    # Salto (05/11/2026): o motor tira o salto do passeio e da balada. So' nos
+    # Salto: o motor tira o salto do passeio e da balada. So' nos
     # calcados que podem ter salto.
     heel = data.get("heel") is True and category in ("SAPATO", "SANDALIA", "BOTA")
-    # Casaco pesado (10/11/2026): puffer, parka, sobretudo. O motor so' o usa
-    # com 13 graus ou menos; a jaqueta de cetim acolchoada da Sophia entrou num
+    # Casaco pesado: puffer, parka, sobretudo. O motor so' o usa
+    # com 13 graus ou menos; uma jaqueta de cetim acolchoada entrou num
     # jantar com 16 a 19 graus.
     heavy_coat = data.get("heavyCoat") is True and category in ("JAQUETA", "BLAZER")
     # Cano: so' na bota. O motor de looks decide a ocasiao e o clima por ele.
     boot_shaft = normalize_value(data.get("bootShaft"), BOOT_SHAFTS) if category == "BOTA" else None
 
     style = normalize_value(data.get("style"), STYLES)
-    # Alfaiataria e' o corte (10/11/2026): a calca de alfaiataria de viscose
+    # Alfaiataria e' o corte: a calca de alfaiataria de viscose
     # saia "casual de viscose", e o motor nao sabia que era de trabalho. O
     # tecido "ALFAIATARIA" (fibra nao reconhecida) tambem conta como o corte.
     # Decide pelos sinais: um forte (pregas, vinco, lapela) ou dois quaisquer,
@@ -455,7 +455,7 @@ def analyze_clothing(image_bytes: bytes):
         category in CATEGORIES_WITH_COLLAR and data.get("collar") is True
     )
 
-    # Roupa de treino (10/11/2026): so' para atividade fisica. O modelo
+    # Roupa de treino: so' para atividade fisica. O modelo
     # marcava toda peca esportiva tambem como dia a dia, e a camiseta dry-fit
     # saia no look de shopping.
     if style == "ESPORTIVO" and data.get("pajama") is not True:
