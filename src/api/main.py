@@ -1,7 +1,8 @@
 import logging
 
-from fastapi import FastAPI, File, HTTPException, Response, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Response, UploadFile
 
+from src.api.seguranca import exigir_back, exigir_back_ou_login
 from src.background_removal.remove_background import remove_background
 
 from src.clothing_analysis.analyze_clothing import analyze_clothing
@@ -10,7 +11,20 @@ from src.color_detection.detect_color import detect_dominant_color
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="ZYRA Vision API")
+# Sem a documentacao automatica (/docs, /redoc, /openapi.json): ela mostraria
+# as rotas a qualquer um na rede. Quem chama a API e' o app e o back.
+app = FastAPI(title="ZYRA Vision API", docs_url=None, redoc_url=None, openapi_url=None)
+
+# Maior foto aceita. Uma foto de celular tem de 2 a 4 MB, e o back aceita
+# ate' 10 MB no cadastro; acima disso a imagem nem e' lida.
+TAMANHO_MAXIMO = 15 * 1024 * 1024
+
+
+def ler_imagem(file: UploadFile) -> bytes:
+    conteudo = file.file.read(TAMANHO_MAXIMO + 1)
+    if len(conteudo) > TAMANHO_MAXIMO:
+        raise HTTPException(status_code=413, detail="Imagem grande demais (máximo de 15 MB).")
+    return conteudo
 
 # NOTA SOBRE `def` EM VEZ DE `async def`
 #
@@ -31,32 +45,32 @@ def health_check():
     return {"message": "ZYRA Vision API funcionando"}
 
 
-@app.post("/detect-color")
+@app.post("/detect-color", dependencies=[Depends(exigir_back_ou_login)])
 def detect_color(file: UploadFile = File(...), regiao: str = "foto"):
     """
     regiao=mira: o app ja mandou so' a area da mira (o recorte central de
     CROP_RATIO), alguns KB em vez da foto inteira. Sem o parametro, o recorte
     e' feito aqui, como antes.
     """
-    try:
-        image_bytes = file.file.read()
+    image_bytes = ler_imagem(file)
 
+    try:
         return detect_dominant_color(image_bytes, ja_recortada=regiao == "mira")
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
 
-@app.post("/validate-clothing")
+@app.post("/validate-clothing", dependencies=[Depends(exigir_back_ou_login)])
 def validate_clothing_endpoint(file: UploadFile = File(...)):
-    try:
-        image_bytes = file.file.read()
+    image_bytes = ler_imagem(file)
 
+    try:
         return validate_clothing(image_bytes)
     except Exception as error:
         raise HTTPException(status_code=400, detail=str(error))
 
 
-@app.post("/analyze-clothing")
+@app.post("/analyze-clothing", dependencies=[Depends(exigir_back)])
 def analyze_clothing_endpoint(file: UploadFile = File(...)):
     """
     Descreve a peca com a OpenAI usando os codigos de taxonomy.py.
@@ -64,8 +78,10 @@ def analyze_clothing_endpoint(file: UploadFile = File(...)):
     E' a unica chamada paga do servico, por isso so' e' usada quando a pessoa
     toca em "Cadastrar nova peca" -- nunca ao tirar a foto. A foto ja' passou
     pelo /validate-clothing antes de chegar aqui.
+
+    So' o back chama esta rota (chave X-Zyra-Chave): o app nunca a usa direto.
     """
-    image_bytes = file.file.read()
+    image_bytes = ler_imagem(file)
 
     try:
         return analyze_clothing(image_bytes)
@@ -81,7 +97,7 @@ def analyze_clothing_endpoint(file: UploadFile = File(...)):
         )
 
 
-@app.post("/remove-background")
+@app.post("/remove-background", dependencies=[Depends(exigir_back_ou_login)])
 def remove_background_endpoint(file: UploadFile = File(...)):
     """
     Devolve a peca sem fundo (image/webp com transparencia), recortada no
@@ -89,7 +105,7 @@ def remove_background_endpoint(file: UploadFile = File(...)):
 
     422 quando o modelo nao acha a peca: quem chama mantem a foto original.
     """
-    image_bytes = file.file.read()
+    image_bytes = ler_imagem(file)
 
     try:
         return Response(content=remove_background(image_bytes), media_type="image/webp")
